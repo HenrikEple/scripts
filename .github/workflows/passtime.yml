@@ -1,0 +1,41 @@
+name: Passtime Monitor
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch: # allow manual trigger
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install httpx rich
+
+      - name: Restore state
+        uses: actions/cache/restore@v4
+        with:
+          path: seen_slots.json
+          key: passtime-state
+          restore-keys: passtime-state
+
+      - name: Check for slots
+        env:
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_FROM_NUMBER: ${{ secrets.TWILIO_FROM_NUMBER }}
+          TWILIO_TO_NUMBER: ${{ secrets.TWILIO_TO_NUMBER }}
+        run: python passtime.py --ci --state-file seen_slots.json
+
+      - name: Save state
+        uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: seen_slots.json
+          key: passtime-state-${{ github.run_id }}
